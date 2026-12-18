@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>تتبّع المسار</title>
+<meta name="claude:search" content="تطبيق خريطة يتتبع موقعك بالـ GPS ويرسم المسار الذي تتحرك فيه من لحظة البدء حتى الإنهاء. يعرض المسافة والمدة ومتوسط السرعة في لوحة زجاجية أسفل الخريطة، ويلوّن المسار حسب السرعة. تصميم داكن أو فاتح حسب النظام. يشبه تطبيقات تتبع الجري والمشي مثل Strava.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+/* التصميم: خريطة بملء الشاشة + لوحة زجاجية سفلية. تدرّج فيروزي إلى بنفسجي للمسار والأزرار. */
+:root{--bg:#e9edf6;--glass:rgba(255,255,255,.80);--line:rgba(16,21,48,.10);--text:#101530;--muted:#5a6388;--accent:#2dd4bf;--accent2:#818cf8;--ink:#07101f;--danger:#e11d48;--ok:#059669;--warn:#d97706;--shadow:0 12px 40px rgba(16,21,48,.18);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0b0f1a;--glass:rgba(15,21,38,.74);--line:rgba(255,255,255,.10);--text:#eef2ff;--muted:#8b95b7;--danger:#fb7185;--ok:#34d399;--warn:#fbbf24;--shadow:0 12px 40px rgba(0,0,0,.5);color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0b0f1a;--glass:rgba(15,21,38,.74);--line:rgba(255,255,255,.10);--text:#eef2ff;--muted:#8b95b7;--danger:#fb7185;--ok:#34d399;--warn:#fbbf24;--shadow:0 12px 40px rgba(0,0,0,.5);color-scheme:dark}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden}
+body{background:var(--bg);color:var(--text);font-family:"Readex Pro",system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+button:focus-visible{outline:3px solid var(--accent2);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#map{position:absolute;inset:0;z-index:0;background-color:var(--bg);background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:48px 48px}
+.leaflet-container{background:transparent;font-family:inherit}
+.leaflet-bottom{bottom:var(--sheet-h,200px)}
+.leaflet-control-attribution{background:var(--glass)!important;color:var(--muted)!important;font-size:10px;border-radius:8px 0 0 0;backdrop-filter:blur(8px)}
+.leaflet-control-attribution a{color:var(--muted)!important}
+.me{position:relative;width:22px;height:22px}
+.me i{position:absolute;inset:3px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent2));border:3px solid #fff;box-shadow:0 2px 10px rgba(0,0,0,.45)}
+.me::before{content:"";position:absolute;inset:-6px;border-radius:50%;background:var(--accent);opacity:.35;animation:pulse 2s ease-out infinite}
+@keyframes pulse{0%{transform:scale(.5);opacity:.5}100%{transform:scale(1.7);opacity:0}}
+.pin{width:16px;height:16px;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.45)}
+.pin.start{background:#22c55e}
+.pin.end{background:#f43f5e}
+</style>
+<div id="map" dir="ltr" role="application" aria-label="الخريطة"></div>
+
+<style>
+.top{position:absolute;z-index:500;top:calc(env(safe-area-inset-top) + 12px);inset-inline:12px;display:flex;gap:8px;align-items:center;justify-content:space-between;pointer-events:none}
+.chip{pointer-events:auto;display:inline-flex;align-items:center;gap:8px;padding:9px 14px;border-radius:999px;background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:var(--shadow);font-size:13px;font-weight:500}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--muted)}
+.chip[data-s="recording"] .dot{background:var(--danger);animation:blink 1.2s ease-in-out infinite}
+.chip[data-s="paused"] .dot{background:var(--warn)}
+.chip[data-s="finished"] .dot{background:var(--ok)}
+@keyframes blink{50%{opacity:.25}}
+#gps[data-q="good"] .dot{background:var(--ok)}
+#gps[data-q="mid"] .dot{background:var(--warn)}
+#gps[data-q="bad"] .dot{background:var(--danger)}
+#gps b{font-weight:500;direction:ltr;unicode-bidi:isolate}
+.banner{position:absolute;z-index:500;top:calc(env(safe-area-inset-top) + 64px);inset-inline:12px;padding:14px 16px;border-radius:18px;background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:var(--shadow);font-size:13px;line-height:1.7;display:none}
+.banner.show{display:block}
+.banner button{margin-top:8px;padding:8px 14px;border-radius:12px;background:linear-gradient(135deg,var(--accent),var(--accent2));color:var(--ink);font-weight:600;font-size:13px}
+</style>
+<div class="top">
+  <div class="chip" id="state" data-s="idle" role="status"><span class="dot"></span><span id="stateTxt">جاهز</span></div>
+  <div class="chip" id="gps" data-q="none"><span class="dot"></span><span id="gpsTxt">بدوّر على GPS…</span></div>
+</div>
+<div class="banner" id="banner" role="alert"><span id="bannerTxt"></span><br><button id="demoBtn" type="button">جرّب محاكاة لمسار</button></div>
+
+<style>
+.sheet{position:absolute;z-index:500;inset-inline:10px;bottom:calc(env(safe-area-inset-bottom) + 10px);padding:18px 18px 16px;border-radius:30px;background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(22px) saturate(1.4);-webkit-backdrop-filter:blur(22px) saturate(1.4);box-shadow:var(--shadow);max-width:520px;margin-inline:auto}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.stat+.stat{border-inline-start:1px solid var(--line)}
+.val{font-size:28px;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums;direction:ltr;line-height:1.2}
+.lab{font-size:12px;color:var(--muted);margin-top:2px}
+.lab small{opacity:.8}
+.legend{display:none;align-items:center;gap:10px;margin-top:14px;font-size:11px;color:var(--muted)}
+.legend.show{display:flex}
+.legend i{flex:1;height:5px;border-radius:5px;background:linear-gradient(90deg,hsl(175 85% 55%),hsl(240 85% 62%),hsl(300 85% 60%))}
+.actions{display:flex;gap:10px;margin-top:16px}
+.btn{height:56px;border-radius:19px;display:grid;place-items:center;transition:transform .15s,opacity .2s}
+.btn:active{transform:scale(.96)}
+.main{flex:1;display:flex;gap:10px;align-items:center;justify-content:center;font-size:17px;font-weight:600;background:linear-gradient(135deg,var(--accent),var(--accent2));color:var(--ink);box-shadow:0 8px 24px rgba(129,140,248,.35)}
+.main[data-k="stop"]{background:var(--danger);color:#fff;box-shadow:0 8px 24px rgba(244,63,94,.35)}
+.icon{width:56px;background:rgba(127,127,160,.14);border:1px solid var(--line)}
+.icon[hidden]{display:none}
+.icon svg,.main svg{width:22px;height:22px}
+.icon.on{color:var(--accent2);border-color:var(--accent2)}
+</style>
+<section class="sheet" id="sheet" aria-label="إحصائيات المسار">
+  <div class="stats">
+    <div class="stat"><div class="val" id="dist">0.00</div><div class="lab">المسافة <small>كم</small></div></div>
+    <div class="stat"><div class="val" id="time">00:00:00</div><div class="lab">المدة</div></div>
+    <div class="stat"><div class="val" id="spd">0.0</div><div class="lab">متوسط السرعة <small>كم/س</small></div></div>
+  </div>
+  <div class="legend" id="legend"><span>بطيء</span><i></i><span>سريع</span></div>
+  <div class="actions">
+    <button class="btn icon" id="pauseBtn" type="button" hidden aria-label="إيقاف مؤقت"></button>
+    <button class="btn main" id="mainBtn" type="button" data-k="start"><span id="mainTxt">ابدأ المسار</span></button>
+    <button class="btn icon" id="locBtn" type="button" aria-label="رجّعني لموقعي"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="8"/></svg></button>
+    <button class="btn icon" id="gpxBtn" type="button" hidden aria-label="تصدير المسار GPX"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 20h14"/></svg></button>
+  </div>
+</section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+(function(){
+"use strict";
+const $ = id => document.getElementById(id);
+const KEY = "trk:v1";
+const CAIRO = [30.0444, 31.2357];
+const ICON_PAUSE = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1.5"/><rect x="14" y="5" width="4" height="14" rx="1.5"/></svg>';
+const ICON_PLAY = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>';
+
+/* ---------- الخريطة ---------- */
+const map = L.map("map", {zoomControl:false, zoomSnap:0.5}).setView(CAIRO, 14);
+map.attributionControl.setPrefix(false);
+let tiles = null;
+const root = document.documentElement;
+const isDark = () => root.dataset.theme === "dark" || (root.dataset.theme !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
+function setTiles(){
+  if (tiles) map.removeLayer(tiles);
+  const style = isDark() ? "dark_all" : "rastertiles/voyager";
+  tiles = L.tileLayer("https://{s}.basemaps.cartocdn.com/" + style + "/{z}/{x}/{y}{r}.png", {
+    subdomains:"abcd", maxZoom:20, attribution:"&copy; OpenStreetMap &copy; CARTO"
+  }).addTo(map);
+}
+setTiles();
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", setTiles);
+new MutationObserver(setTiles).observe(root, {attributes:true, attributeFilter:["data-theme"]});
+
+const routeGroup = L.layerGroup().addTo(map);
+const glow = L.polyline([], {color:"#818cf8", weight:14, opacity:.20, lineCap:"round", lineJoin:"round", interactive:false}).addTo(map);
+const meIcon = L.divIcon({className:"", html:'<div class="me"><i></i></div>', iconSize:[22,22], iconAnchor:[11,11]});
+const pinIcon = k => L.divIcon({className:"", html:'<div class="pin '+k+'"></div>', iconSize:[16,16], iconAnchor:[8,8]});
+let me = null, meAcc = null, startPin = null, endPin = null;
+
+/* ---------- الحالة ---------- */
+let mode = "idle";          // idle | recording | paused | finished
+let pts = [];               // [lat, lng, t, acc, break]
+let dist = 0, activeMs = 0, lastTick = 0, ticker = null;
+let lastFix = null, follow = true, firstFix = false, breakNext = false;
+let demo = false, demoT = 0, demoTimer = null, demoBase = 0, demoReal = 0;
+let wake = null, lastSave = 0;
+const now = () => demo ? demoBase + (Date.now() - demoReal) * 8 : Date.now();
+
+/* ---------- حسابات ---------- */
+function hav(a, b){
+  const R = 6371000, r = Math.PI / 180;
+  const dLat = (b[0]-a[0])*r, dLng = (b[1]-a[1])*r;
+  const x = Math.sin(dLat/2)**2 + Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin(dLng/2)**2;
+  return 2 * R * Math.asin(Math.sqrt(x));
+}
+const pad = n => String(n).padStart(2, "0");
+function fmtTime(ms){
+  const s = Math.floor(ms/1000);
+  return pad(Math.floor(s/3600)) + ":" + pad(Math.floor(s%3600/60)) + ":" + pad(s%60);
+}
+function speedColor(kmh){
+  const k = Math.max(0, Math.min(1, kmh/25));
+  return "hsl(" + Math.round(175 + k*125) + " 85% " + (isDark() ? 60 : 50) + "%)";
+}
+
+/* ---------- الرسم ---------- */
+function drawSeg(a, b){
+  const dt = (b[2]-a[2])/1000;
+  const kmh = dt > 0 ? hav(a, b)/dt*3.6 : 0;
+  L.polyline([[a[0],a[1]],[b[0],b[1]]], {color:speedColor(kmh), weight:6, opacity:1, lineCap:"round", lineJoin:"round", interactive:false}).addTo(routeGroup);
+}
+function rebuild(){
+  routeGroup.clearLayers();
+  glow.setLatLngs([]);
+  if (startPin){ map.removeLayer(startPin); startPin = null; }
+  if (endPin){ map.removeLayer(endPin); endPin = null; }
+  pts.forEach((p, i) => {
+    glow.addLatLng([p[0], p[1]]);
+    if (i && !p[4]) drawSeg(pts[i-1], p);
+  });
+  if (pts.length) startPin = L.marker([pts[0][0], pts[0][1]], {icon:pinIcon("start"), interactive:false, keyboard:false}).addTo(map);
+}
+function sheetH(){ return $("sheet").offsetHeight + 10; }
+function centerOn(ll, zoom){
+  const z = zoom || map.getZoom();
+  const p = map.project(ll, z).add([0, sheetH()/2 - 30]);
+  map.setView(map.unproject(p, z), z, {animate:true});
+}
+function fitRoute(){
+  if (pts.length < 2){ if (pts[0]) centerOn([pts[0][0], pts[0][1]], 17); return; }
+  const b = L.latLngBounds(pts.map(p => [p[0], p[1]]));
+  map.fitBounds(b, {paddingTopLeft:[40, 90], paddingBottomRight:[40, sheetH()+30], maxZoom:18});
+}
+
+/* ---------- الواجهة ---------- */
+function render(){
+  $("dist").textContent = (dist/1000).toFixed(2);
+  $("time").textContent = fmtTime(activeMs);
+  const kmh = activeMs > 5000 ? dist/(activeMs/1000)*3.6 : 0;
+  $("spd").textContent = kmh.toFixed(1);
+}
+const STATE_TXT = {idle:"جاهز", recording:"بيسجّل المسار", paused:"متوقف مؤقتًا", finished:"المسار اتحفظ"};
+function setMode(m){
+  mode = m;
+  $("state").dataset.s = m;
+  $("stateTxt").textContent = STATE_TXT[m];
+  const main = $("mainBtn");
+  main.dataset.k = m === "idle" ? "start" : m === "finished" ? "new" : "stop";
+  $("mainTxt").textContent = m === "idle" ? "ابدأ المسار" : m === "finished" ? "مسار جديد" : "إنهاء المسار";
+  const pb = $("pauseBtn");
+  pb.hidden = !(m === "recording" || m === "paused");
+  pb.innerHTML = m === "paused" ? ICON_PLAY : ICON_PAUSE;
+  pb.setAttribute("aria-label", m === "paused" ? "كمّل التسجيل" : "إيقاف مؤقت");
+  $("gpxBtn").hidden = pts.length < 2 || m === "recording";
+  $("legend").classList.toggle("show", pts.length > 1);
+  $("locBtn").classList.toggle("on", follow);
+  document.documentElement.style.setProperty("--sheet-h", sheetH() + "px");
+}
+function banner(txt){
+  if (!txt){ $("banner").classList.remove("show"); return; }
+  $("bannerTxt").textContent = txt;
+  $("banner").classList.add("show");
+}
+
+/* ---------- استقبال المواقع ---------- */
+function feed(p){
+  lastFix = p;
+  const ll = [p.lat, p.lng];
+  if (!me){
+    me = L.marker(ll, {icon:meIcon, interactive:false, keyboard:false, zIndexOffset:1000}).addTo(map);
+    meAcc = L.circle(ll, {radius:p.acc, stroke:false, fillColor:"#818cf8", fillOpacity:.13, interactive:false}).addTo(map);
+  } else {
+    me.setLatLng(ll); meAcc.setLatLng(ll); meAcc.setRadius(p.acc);
+  }
+  const q = p.acc <= 15 ? "good" : p.acc <= 40 ? "mid" : "bad";
+  $("gps").dataset.q = q;
+  $("gpsTxt").innerHTML = (q === "good" ? "GPS قوي" : q === "mid" ? "GPS متوسط" : "GPS ضعيف") + " <b>±" + Math.round(p.acc) + "m</b>";
+  banner("");
+
+  if (!firstFix){ firstFix = true; centerOn(ll, 17); }
+
+  if (mode === "recording" && p.acc <= 50){
+    const pt = [p.lat, p.lng, p.t, p.acc, breakNext ? 1 : 0];
+    const last = pts[pts.length-1];
+    if (!last || breakNext){
+      pts.push(pt); breakNext = false;
+      glow.addLatLng(ll);
+      if (!last) startPin = L.marker(ll, {icon:pinIcon("start"), interactive:false, keyboard:false}).addTo(map);
+    } else {
+      const d = hav(last, pt), dt = (pt[2]-last[2])/1000;
+      if (d >= 3 && (dt <= 0 || d/dt < 70)){
+        pts.push(pt); dist += d;
+        glow.addLatLng(ll); drawSeg(last, pt);
+      }
+    }
+    $("legend").classList.toggle("show", pts.length > 1);
+    render(); saveSoon();
+  }
+  if (follow && (mode === "recording" || mode === "idle")) centerOn(ll);
+}
+function onPos(pos){
+  if (demo) return;
+  feed({lat:pos.coords.latitude, lng:pos.coords.longitude, acc:pos.coords.accuracy || 20, t:pos.timestamp || Date.now()});
+}
+function onErr(err){
+  if (demo) return;
+  $("gps").dataset.q = "bad";
+  $("gpsTxt").textContent = "مفيش إشارة";
+  banner(err.code === 1
+    ? "الموقع مرفوض أو مش متاح في الصفحة دي. اسمح بالوصول للموقع من إعدادات المتصفح، وافتح التطبيق من رابط https."
+    : "مش قادر أحدد موقعك. اتأكد إن GPS شغال وإنك في مكان مفتوح.");
+}
+function watch(){
+  if (!("geolocation" in navigator)){ onErr({code:1}); return; }
+  try {
+    navigator.geolocation.watchPosition(onPos, onErr, {enableHighAccuracy:true, maximumAge:1000, timeout:20000});
+  } catch (e) { onErr({code:1}); }
+  setTimeout(() => { if (!lastFix && !demo) onErr({code:1}); }, 7000);
+}
+
+/* ---------- التحكم ---------- */
+function startTicker(){
+  clearInterval(ticker);
+  ticker = setInterval(() => {
+    if (mode !== "recording") return;
+    const n = now(); activeMs += n - lastTick; lastTick = n; render();
+  }, 500);
+}
+async function lockScreen(){
+  try { if ("wakeLock" in navigator && !wake) { wake = await navigator.wakeLock.request("screen"); wake.addEventListener("release", () => { wake = null; }); } } catch (e) {}
+}
+function unlockScreen(){ try { if (wake) wake.release(); } catch (e) {} wake = null; }
+
+function start(){
+  pts = []; dist = 0; activeMs = 0; breakNext = false;
+  rebuild();
+  lastTick = now();
+  setMode("recording");
+  follow = true; $("locBtn").classList.add("on");
+  startTicker(); lockScreen(); render();
+  if (lastFix && !demo) feed(Object.assign({}, lastFix, {t:Date.now()}));
+  else if (lastFix) feed(lastFix);
+}
+function pause(){
+  const n = now(); activeMs += n - lastTick;
+  setMode("paused"); save(); render();
+}
+function resume(){
+  lastTick = now(); breakNext = true; follow = true;
+  setMode("recording"); lockScreen();
+}
+function finish(){
+  if (mode === "recording"){ const n = now(); activeMs += n - lastTick; }
+  clearInterval(ticker); stopDemo(); unlockScreen();
+  setMode("finished"); render();
+  if (pts.length){
+    const l = pts[pts.length-1];
+    endPin = L.marker([l[0], l[1]], {icon:pinIcon("end"), interactive:false, keyboard:false}).addTo(map);
+  }
+  follow = false; $("locBtn").classList.remove("on");
+  save(); fitRoute();
+}
+function reset(){
+  pts = []; dist = 0; activeMs = 0; breakNext = false;
+  rebuild(); setMode("idle"); render();
+  try { localStorage.removeItem(KEY); } catch (e) {}
+  follow = true; $("locBtn").classList.add("on");
+  if (lastFix) centerOn([lastFix.lat, lastFix.lng], 17);
+}
+
+$("mainBtn").addEventListener("click", () => {
+  if (mode === "idle") start();
+  else if (mode === "finished") reset();
+  else finish();
+});
+$("pauseBtn").addEventListener("click", () => { mode === "recording" ? pause() : resume(); });
+$("locBtn").addEventListener("click", () => {
+  follow = true; $("locBtn").classList.add("on");
+  if (lastFix) centerOn([lastFix.lat, lastFix.lng], Math.max(map.getZoom(), 16));
+});
+map.on("dragstart", () => { follow = false; $("locBtn").classList.remove("on"); });
+
+/* ---------- تصدير GPX ---------- */
+$("gpxBtn").addEventListener("click", () => {
+  const seg = [];
+  let cur = [];
+  pts.forEach(p => { if (p[4] && cur.length){ seg.push(cur); cur = []; } cur.push(p); });
+  if (cur.length) seg.push(cur);
+  const body = seg.map(s => "<trkseg>" + s.map(p => '<trkpt lat="' + p[0].toFixed(6) + '" lon="' + p[1].toFixed(6) + '"><time>' + new Date(p[2]).toISOString() + "</time></trkpt>").join("") + "</trkseg>").join("");
+  const gpx = '<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1" creator="تتبّع المسار" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>مسار ' + new Date(pts[0][2]).toLocaleDateString("ar-EG") + "</name>" + body + "</trk></gpx>";
+  try {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([gpx], {type:"application/gpx+xml"}));
+    a.download = "track.gpx";
+    document.body.appendChild(a); a.click(); a.remove();
+  } catch (e) {
+    try { navigator.clipboard.writeText(gpx); } catch (e2) {}
+  }
+});
+
+/* ---------- الحفظ والاسترجاع ---------- */
+function save(){
+  lastSave = Date.now();
+  try { localStorage.setItem(KEY, JSON.stringify({mode, pts, dist, activeMs})); } catch (e) {}
+}
+function saveSoon(){ if (Date.now() - lastSave > 5000) save(); }
+addEventListener("pagehide", () => { if (pts.length && !demo) save(); });
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && mode === "recording") lockScreen(); });
+function restore(){
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY) || "null");
+    if (!s || !s.pts || !s.pts.length) return;
+    pts = s.pts; dist = s.dist || 0; activeMs = s.activeMs || 0;
+    rebuild(); render();
+    if (s.mode === "finished"){
+      setMode("finished");
+      const l = pts[pts.length-1];
+      endPin = L.marker([l[0], l[1]], {icon:pinIcon("end"), interactive:false, keyboard:false}).addTo(map);
+      follow = false; $("locBtn").classList.remove("on"); firstFix = true; fitRoute();
+    } else {
+      setMode("paused"); firstFix = true; follow = false; $("locBtn").classList.remove("on"); fitRoute();
+    }
+  } catch (e) {}
+}
+
+/* ---------- محاكاة (للتجربة بدون GPS) ---------- */
+function stopDemo(){ clearInterval(demoTimer); demoTimer = null; }
+function startDemo(){
+  demo = true; firstFix = true;
+  demoBase = Date.now(); demoReal = Date.now(); demoT = 0;
+  const c = lastFix ? [lastFix.lat, lastFix.lng] : CAIRO;
+  banner("");
+  if (mode !== "idle") reset();
+  map.setView(c, 16);
+  start();
+  const step = () => {
+    demoT += 0.02;
+    const lat = c[0] + 0.0026 * Math.sin(2*demoT) + 0.0004 * Math.sin(7*demoT);
+    const lng = c[1] + 0.0042 * Math.sin(demoT);
+    feed({lat, lng, acc:6 + Math.random()*6, t:now()});
+  };
+  step();
+  demoTimer = setInterval(step, 300);
+}
+$("demoBtn").addEventListener("click", startDemo);
+
+/* ---------- تشغيل ---------- */
+new ResizeObserver(() => root.style.setProperty("--sheet-h", sheetH() + "px")).observe($("sheet"));
+setMode("idle"); render(); restore(); watch();
+})();
+</script>
+</body>
+</html>
