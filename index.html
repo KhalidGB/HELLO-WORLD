@@ -26,6 +26,7 @@ button:focus-visible{outline:3px solid var(--accent2);outline-offset:2px}
 
 <style>
 #map{position:absolute;inset:0;z-index:0;background-color:var(--bg);background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:48px 48px}
+#map.dark .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.92) contrast(.9)}
 .leaflet-container{background:transparent;font-family:inherit}
 .leaflet-bottom{bottom:var(--sheet-h,200px)}
 .leaflet-control-attribution{background:var(--glass)!important;color:var(--muted)!important;font-size:10px;border-radius:8px 0 0 0;backdrop-filter:blur(8px)}
@@ -114,10 +115,10 @@ let tiles = null;
 const root = document.documentElement;
 const isDark = () => root.dataset.theme === "dark" || (root.dataset.theme !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
 function setTiles(){
-  if (tiles) map.removeLayer(tiles);
-  const style = isDark() ? "dark_all" : "rastertiles/voyager";
-  tiles = L.tileLayer("https://{s}.basemaps.cartocdn.com/" + style + "/{z}/{x}/{y}{r}.png", {
-    subdomains:"abcd", maxZoom:20, attribution:"&copy; OpenStreetMap &copy; CARTO"
+  $("map").classList.toggle("dark", isDark());
+  if (tiles) return;
+  tiles = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom:19, attribution:"&copy; OpenStreetMap contributors"
   }).addTo(map);
 }
 setTiles();
