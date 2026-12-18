@@ -4,21 +4,27 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>تتبّع المسار</title>
-<meta name="claude:search" content="تطبيق خريطة يتتبع موقعك بالـ GPS ويرسم المسار الذي تتحرك فيه من لحظة البدء حتى الإنهاء. يعرض المسافة والمدة ومتوسط السرعة في لوحة زجاجية أسفل الخريطة، ويلوّن المسار حسب السرعة. تصميم داكن أو فاتح حسب النظام. يشبه تطبيقات تتبع الجري والمشي مثل Strava.">
+<meta name="claude:search" content="تطبيق خريطة أبيض وأسود يتتبع موقعك بالـ GPS ويرسم المسار الذي تتحرك فيه. يحفظ كل مسار في قائمة بتاريخه واسم المنطقة بالإنجليزية، ويعرض المسافة والمدة والسرعة والوتيرة. لوحة التحكم تُخفى وتُظهر، مع إعدادات للوحدات والثيم وتصدير GPX. يشبه تطبيقات الجري والمشي مثل Strava.">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23000'/%3E%3Cpath d='M14 46c8 0 6-18 14-18s5 14 12 14 6-20 10-20' fill='none' stroke='%23fff' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<script>try{var p=JSON.parse(localStorage.getItem("trk:prefs:v2")||"{}"),t=p.theme,d=document.documentElement;if(t!=="light"&&t!=="dark"){var h=d.dataset.theme;t=(h==="light"||h==="dark")?h:(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")}d.dataset.ui=t}catch(e){document.documentElement.dataset.ui="light"}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@300;400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <style>
-/* التصميم: خريطة بملء الشاشة + لوحة زجاجية سفلية. تدرّج فيروزي إلى بنفسجي للمسار والأزرار. */
-:root{--bg:#e9edf6;--glass:rgba(255,255,255,.80);--line:rgba(16,21,48,.10);--text:#101530;--muted:#5a6388;--accent:#2dd4bf;--accent2:#818cf8;--ink:#07101f;--danger:#e11d48;--ok:#059669;--warn:#d97706;--shadow:0 12px 40px rgba(16,21,48,.18);color-scheme:light}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0b0f1a;--glass:rgba(15,21,38,.74);--line:rgba(255,255,255,.10);--text:#eef2ff;--muted:#8b95b7;--danger:#fb7185;--ok:#34d399;--warn:#fbbf24;--shadow:0 12px 40px rgba(0,0,0,.5);color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#0b0f1a;--glass:rgba(15,21,38,.74);--line:rgba(255,255,255,.10);--text:#eef2ff;--muted:#8b95b7;--danger:#fb7185;--ok:#34d399;--warn:#fbbf24;--shadow:0 12px 40px rgba(0,0,0,.5);color-scheme:dark}
+/* التصميم: أبيض وأسود صريح، خريطة بملء الشاشة، لوحات زجاجية، أرقام خفيفة وكبيرة. */
+:root{--bg:#fff;--fg:#000;--mut:#6d6d6d;--line:rgba(0,0,0,.14);--soft:rgba(0,0,0,.06);--glass:rgba(255,255,255,.88);--shadow:0 12px 40px rgba(0,0,0,.22);color-scheme:light}
+:root[data-ui="dark"]{--bg:#000;--fg:#fff;--mut:#9b9b9b;--line:rgba(255,255,255,.18);--soft:rgba(255,255,255,.10);--glass:rgba(0,0,0,.80);--shadow:0 12px 40px rgba(0,0,0,.6);color-scheme:dark}
 *{box-sizing:border-box;margin:0}
 html,body{height:100%;overflow:hidden}
-body{background:var(--bg);color:var(--text);font-family:"Readex Pro",system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;-webkit-tap-highlight-color:transparent}
+body{background:var(--bg);color:var(--fg);font-family:"Readex Pro",system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
 button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
-button:focus-visible{outline:3px solid var(--accent2);outline-offset:2px}
+[hidden]{display:none!important}
+button:focus-visible,input:focus-visible{outline:3px solid var(--fg);outline-offset:2px}
+svg{width:22px;height:22px;display:block}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -26,194 +32,361 @@ button:focus-visible{outline:3px solid var(--accent2);outline-offset:2px}
 
 <style>
 #map{position:absolute;inset:0;z-index:0;background-color:var(--bg);background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:48px 48px}
-#map.dark .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.92) contrast(.9)}
 .leaflet-container{background:transparent;font-family:inherit}
-.leaflet-bottom{bottom:var(--sheet-h,200px)}
-.leaflet-control-attribution{background:var(--glass)!important;color:var(--muted)!important;font-size:10px;border-radius:8px 0 0 0;backdrop-filter:blur(8px)}
-.leaflet-control-attribution a{color:var(--muted)!important}
+.leaflet-bottom{bottom:calc(var(--bh,230px) + env(safe-area-inset-bottom))}
+.leaflet-control-attribution{background:var(--glass)!important;color:var(--mut)!important;font-size:10px;border-radius:8px 0 0 0;backdrop-filter:blur(8px)}
+.leaflet-control-attribution a{color:var(--mut)!important}
 .me{position:relative;width:22px;height:22px}
-.me i{position:absolute;inset:3px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent2));border:3px solid #fff;box-shadow:0 2px 10px rgba(0,0,0,.45)}
-.me::before{content:"";position:absolute;inset:-6px;border-radius:50%;background:var(--accent);opacity:.35;animation:pulse 2s ease-out infinite}
-@keyframes pulse{0%{transform:scale(.5);opacity:.5}100%{transform:scale(1.7);opacity:0}}
-.pin{width:16px;height:16px;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.45)}
-.pin.start{background:#22c55e}
-.pin.end{background:#f43f5e}
+.me i{position:absolute;inset:3px;border-radius:50%;background:var(--fg);border:3px solid var(--bg);box-shadow:0 2px 10px rgba(0,0,0,.5)}
+.me::before{content:"";position:absolute;inset:-6px;border-radius:50%;background:var(--fg);opacity:.3;animation:pulse 2s ease-out infinite}
+@keyframes pulse{0%{transform:scale(.5);opacity:.45}100%{transform:scale(1.7);opacity:0}}
+.pin{width:18px;height:18px;border-radius:50%;border:4px solid var(--fg);background:var(--bg);box-shadow:0 0 0 2px var(--bg),0 3px 10px rgba(0,0,0,.45)}
+.pin.end{background:var(--fg);border-color:var(--bg);box-shadow:0 0 0 2px var(--fg),0 3px 10px rgba(0,0,0,.45)}
 </style>
 <div id="map" dir="ltr" role="application" aria-label="الخريطة"></div>
 
 <style>
-.top{position:absolute;z-index:500;top:calc(env(safe-area-inset-top) + 12px);inset-inline:12px;display:flex;gap:8px;align-items:center;justify-content:space-between;pointer-events:none}
-.chip{pointer-events:auto;display:inline-flex;align-items:center;gap:8px;padding:9px 14px;border-radius:999px;background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:var(--shadow);font-size:13px;font-weight:500}
-.dot{width:9px;height:9px;border-radius:50%;background:var(--muted)}
-.chip[data-s="recording"] .dot{background:var(--danger);animation:blink 1.2s ease-in-out infinite}
-.chip[data-s="paused"] .dot{background:var(--warn)}
-.chip[data-s="finished"] .dot{background:var(--ok)}
-@keyframes blink{50%{opacity:.25}}
-#gps[data-q="good"] .dot{background:var(--ok)}
-#gps[data-q="mid"] .dot{background:var(--warn)}
-#gps[data-q="bad"] .dot{background:var(--danger)}
-#gps b{font-weight:500;direction:ltr;unicode-bidi:isolate}
-.banner{position:absolute;z-index:500;top:calc(env(safe-area-inset-top) + 64px);inset-inline:12px;padding:14px 16px;border-radius:18px;background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:var(--shadow);font-size:13px;line-height:1.7;display:none}
+.top{position:absolute;z-index:500;top:calc(env(safe-area-inset-top) + 12px);inset-inline:12px;display:flex;align-items:center;justify-content:space-between;gap:8px;pointer-events:none}
+.top>*{pointer-events:auto}
+.chip{display:inline-flex;align-items:center;gap:9px;height:46px;padding:0 16px;border-radius:999px;background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:var(--shadow);font-size:13px;font-weight:500}
+.dot{width:10px;height:10px;border-radius:50%;border:2px solid var(--fg)}
+.chip[data-s="recording"] .dot{background:var(--fg);animation:blink 1.1s ease-in-out infinite}
+.chip[data-s="paused"] .dot{background:linear-gradient(90deg,var(--fg) 50%,transparent 50%)}
+.chip[data-s="viewing"] .dot{background:var(--fg);border-radius:3px}
+@keyframes blink{50%{opacity:.2}}
+.tools{display:flex;gap:8px}
+.circ{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:var(--shadow);transition:transform .15s}
+.circ:active{transform:scale(.92)}
+.banner{position:absolute;z-index:500;top:calc(env(safe-area-inset-top) + 68px);inset-inline:12px;max-width:560px;margin-inline:auto;padding:14px 16px;border-radius:20px;background:var(--bg);color:var(--fg);border:1px solid var(--fg);box-shadow:var(--shadow);font-size:13px;line-height:1.75;display:none}
 .banner.show{display:block}
-.banner button{margin-top:8px;padding:8px 14px;border-radius:12px;background:linear-gradient(135deg,var(--accent),var(--accent2));color:var(--ink);font-weight:600;font-size:13px}
+.banner button{margin-top:10px;padding:9px 16px;border-radius:12px;background:var(--fg);color:var(--bg);font-size:13px;font-weight:600}
+.fab{position:absolute;z-index:500;inset-inline-end:14px;bottom:calc(var(--bh,230px) + env(safe-area-inset-bottom) + 12px);transition:bottom .35s cubic-bezier(.2,.8,.2,1)}
+.fab.on{background:var(--fg);color:var(--bg)}
 </style>
 <div class="top">
-  <div class="chip" id="state" data-s="idle" role="status"><span class="dot"></span><span id="stateTxt">جاهز</span></div>
-  <div class="chip" id="gps" data-q="none"><span class="dot"></span><span id="gpsTxt">بدوّر على GPS…</span></div>
+  <div class="chip" id="state" data-s="idle" role="status" aria-live="polite"><span class="dot"></span><span id="stateTxt">جاهز</span></div>
+  <div class="tools">
+    <button class="circ" id="histBtn" type="button" aria-label="المسارات المحفوظة" data-i="list"></button>
+    <button class="circ" id="setBtn" type="button" aria-label="الإعدادات" data-i="sliders"></button>
+  </div>
 </div>
-<div class="banner" id="banner" role="alert"><span id="bannerTxt"></span><br><button id="demoBtn" type="button">جرّب محاكاة لمسار</button></div>
+<div class="banner" id="banner" role="alert"><span id="bannerTxt"></span><br><button id="demoBtn" type="button">جرّب مسار تجريبي</button></div>
+<button class="circ fab on" id="locBtn" type="button" aria-label="رجّعني لموقعي" data-i="locate"></button>
 
 <style>
-.sheet{position:absolute;z-index:500;inset-inline:10px;bottom:calc(env(safe-area-inset-bottom) + 10px);padding:18px 18px 16px;border-radius:30px;background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(22px) saturate(1.4);-webkit-backdrop-filter:blur(22px) saturate(1.4);box-shadow:var(--shadow);max-width:520px;margin-inline:auto}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
-.stat+.stat{border-inline-start:1px solid var(--line)}
-.val{font-size:28px;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums;direction:ltr;line-height:1.2}
-.lab{font-size:12px;color:var(--muted);margin-top:2px}
-.lab small{opacity:.8}
-.legend{display:none;align-items:center;gap:10px;margin-top:14px;font-size:11px;color:var(--muted)}
-.legend.show{display:flex}
-.legend i{flex:1;height:5px;border-radius:5px;background:linear-gradient(90deg,hsl(175 85% 55%),hsl(240 85% 62%),hsl(300 85% 60%))}
+.dock{position:absolute;z-index:500;inset-inline:10px;bottom:calc(env(safe-area-inset-bottom) + 10px);max-width:560px;margin-inline:auto;background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(26px) saturate(1.3);-webkit-backdrop-filter:blur(26px) saturate(1.3);box-shadow:var(--shadow);transition:transform .35s cubic-bezier(.2,.8,.2,1),opacity .25s,visibility 0s;will-change:transform}
+.dock.off{transform:translateY(140%);opacity:0;visibility:hidden;pointer-events:none;transition:transform .35s cubic-bezier(.2,.8,.2,1),opacity .25s,visibility 0s .35s}
+.panel{border-radius:32px;padding:14px 20px 20px}
+.phead{display:flex;align-items:center;justify-content:space-between;height:36px}
+.gps{display:inline-flex;align-items:center;gap:8px;font-size:12px;color:var(--mut)}
+.gps b{font-weight:500;direction:ltr;unicode-bidi:isolate}
+.bars{display:inline-flex;align-items:flex-end;gap:2px;height:13px;direction:ltr}
+.bars i{width:3px;border-radius:2px;background:var(--fg);opacity:.18}
+.bars i:nth-child(1){height:5px}.bars i:nth-child(2){height:9px}.bars i:nth-child(3){height:13px}
+.gps[data-q="1"] .bars i:nth-child(-n+1),.gps[data-q="2"] .bars i:nth-child(-n+2),.gps[data-q="3"] .bars i{opacity:1}
+.ghost{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--soft)}
+.ghost svg{width:18px;height:18px}
+.big{font-size:60px;font-weight:300;letter-spacing:-.035em;line-height:1.1;text-align:center;direction:ltr;font-variant-numeric:tabular-nums;margin:6px 0 14px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;padding:14px 0;border-block:1px solid var(--line)}
+.stats>div+div{border-inline-start:1px solid var(--line)}
+.stats b{display:block;font-size:25px;font-weight:500;letter-spacing:-.02em;font-variant-numeric:tabular-nums;direction:ltr}
+.stats span{display:block;font-size:11.5px;color:var(--mut);margin-top:3px}
 .actions{display:flex;gap:10px;margin-top:16px}
-.btn{height:56px;border-radius:19px;display:grid;place-items:center;transition:transform .15s,opacity .2s}
-.btn:active{transform:scale(.96)}
-.main{flex:1;display:flex;gap:10px;align-items:center;justify-content:center;font-size:17px;font-weight:600;background:linear-gradient(135deg,var(--accent),var(--accent2));color:var(--ink);box-shadow:0 8px 24px rgba(129,140,248,.35)}
-.main[data-k="stop"]{background:var(--danger);color:#fff;box-shadow:0 8px 24px rgba(244,63,94,.35)}
-.icon{width:56px;background:rgba(127,127,160,.14);border:1px solid var(--line)}
-.icon[hidden]{display:none}
-.icon svg,.main svg{width:22px;height:22px}
-.icon.on{color:var(--accent2);border-color:var(--accent2)}
+.btn{height:64px;border-radius:22px;display:flex;align-items:center;justify-content:center;gap:10px;transition:transform .15s}
+.btn:active{transform:scale(.97)}
+.btn svg{width:20px;height:20px}
+.main{flex:1;background:var(--fg);color:var(--bg);font-size:17px;font-weight:600}
+.sq{width:64px;background:var(--soft);border:1px solid var(--line)}
+.sq[hidden]{display:none}
+.outline{flex:1;height:54px;border-radius:18px;border:1px solid var(--line);background:var(--soft);font-size:14px;font-weight:500}
+.outline.arm{background:var(--fg);color:var(--bg)}
+.mini{border-radius:999px;height:58px;padding:0 22px;display:flex;align-items:center;justify-content:center;gap:12px;inset-inline:auto;left:50%;right:auto;margin:0;translate:-50% 0;font-size:15px;font-weight:500;font-variant-numeric:tabular-nums;width:auto;min-width:220px}
+.mini svg{width:18px;height:18px}
+.mini span{direction:ltr}
+.detail{border-radius:32px;padding:14px 20px 20px}
+.dhead{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.date{font-size:20px;font-weight:500;letter-spacing:-.01em;direction:ltr;text-align:start}
+.sub{font-size:12.5px;color:var(--mut);margin-top:2px;direction:ltr;text-align:start}
+.place{display:block;margin:14px 0 14px}
+.place small{display:block;font-size:11.5px;color:var(--mut);margin-bottom:4px}
+.place input{width:100%;height:50px;padding:0 16px;border-radius:16px;border:1px solid var(--line);background:var(--soft);color:var(--fg);font:inherit;font-size:19px;font-weight:500;direction:ltr;text-align:start;-webkit-user-select:text;user-select:text}
+.place input::placeholder{color:var(--mut);font-weight:400}
+.tag{display:inline-block;font-size:10px;letter-spacing:.08em;border:1px solid var(--line);border-radius:6px;padding:1px 6px;margin-inline-start:8px;vertical-align:middle}
 </style>
-<section class="sheet" id="sheet" aria-label="إحصائيات المسار">
-  <div class="stats">
-    <div class="stat"><div class="val" id="dist">0.00</div><div class="lab">المسافة <small>كم</small></div></div>
-    <div class="stat"><div class="val" id="time">00:00:00</div><div class="lab">المدة</div></div>
-    <div class="stat"><div class="val" id="spd">0.0</div><div class="lab">متوسط السرعة <small>كم/س</small></div></div>
+<section class="dock panel" id="panel" aria-label="لوحة التتبع">
+  <div class="phead">
+    <div class="gps" id="gpsBadge" data-q="0"><span class="bars"><i></i><i></i><i></i></span><span id="gpsTxt">بدوّر على GPS…</span></div>
+    <button class="ghost" id="hideBtn" type="button" aria-label="إخفاء اللوحة" data-i="down"></button>
   </div>
-  <div class="legend" id="legend"><span>بطيء</span><i></i><span>سريع</span></div>
+  <div class="big" id="time">00:00:00</div>
+  <div class="stats">
+    <div><b id="dist">0.00</b><span>المسافة · <i class="u-d">كم</i></span></div>
+    <div><b id="spd">0.0</b><span>السرعة · <i class="u-s">كم/س</i></span></div>
+    <div><b id="pace">--:--</b><span>الوتيرة · <i class="u-p">/كم</i></span></div>
+  </div>
   <div class="actions">
-    <button class="btn icon" id="pauseBtn" type="button" hidden aria-label="إيقاف مؤقت"></button>
-    <button class="btn main" id="mainBtn" type="button" data-k="start"><span id="mainTxt">ابدأ المسار</span></button>
-    <button class="btn icon" id="locBtn" type="button" aria-label="رجّعني لموقعي"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="8"/></svg></button>
-    <button class="btn icon" id="gpxBtn" type="button" hidden aria-label="تصدير المسار GPX"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 20h14"/></svg></button>
+    <button class="btn sq" id="pauseBtn" type="button" hidden aria-label="إيقاف مؤقت"></button>
+    <button class="btn main" id="mainBtn" type="button"></button>
   </div>
 </section>
+<button class="dock mini off" id="mini" type="button" aria-label="إظهار اللوحة"><span id="miniTxt">لوحة التحكم</span><i data-i="up"></i></button>
+
+<section class="dock detail off" id="detail" aria-label="تفاصيل المسار">
+  <div class="dhead">
+    <div><div class="date" id="dDate"></div><div class="sub" id="dSub"></div></div>
+    <button class="ghost" id="dClose" type="button" aria-label="إغلاق" data-i="x"></button>
+  </div>
+  <label class="place"><small>المكان</small><input id="placeInput" type="text" maxlength="60" enterkeyhint="done" autocomplete="off" spellcheck="false" placeholder="Add a place name"></label>
+  <div class="stats">
+    <div><b id="dDist">0.00</b><span>المسافة · <i class="u-d">كم</i></span></div>
+    <div><b id="dDur">00:00:00</b><span>المدة</span></div>
+    <div><b id="dSpd">0.0</b><span>متوسط السرعة · <i class="u-s">كم/س</i></span></div>
+  </div>
+  <div class="actions">
+    <button class="btn outline" id="dExport" type="button"><span data-i="download"></span>GPX</button>
+    <button class="btn outline" id="dDelete" type="button"><span data-i="trash"></span><em id="dDelTxt" style="font-style:normal">حذف</em></button>
+  </div>
+</section>
+
+<style>
+.scrim{position:fixed;inset:0;z-index:900;background:rgba(0,0,0,.55);opacity:0;visibility:hidden;transition:opacity .3s,visibility 0s .3s}
+.scrim.on{opacity:1;visibility:visible;transition:opacity .3s}
+.drawer{position:fixed;z-index:1000;inset-inline:0;bottom:0;max-width:560px;margin-inline:auto;max-height:86%;display:flex;flex-direction:column;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-bottom:0;border-radius:32px 32px 0 0;box-shadow:var(--shadow);transform:translateY(105%);visibility:hidden;transition:transform .38s cubic-bezier(.2,.8,.2,1),visibility 0s .38s}
+.drawer.open{transform:none;visibility:visible;transition:transform .38s cubic-bezier(.2,.8,.2,1)}
+.dtop{display:flex;align-items:center;justify-content:space-between;padding:20px 22px 6px}
+.dtop h2{font-size:24px;font-weight:500;letter-spacing:-.02em}
+.totals{padding:0 22px 14px;font-size:13px;color:var(--mut);direction:rtl}
+.totals span{direction:ltr;unicode-bidi:isolate}
+.scroll{overflow-y:auto;padding:0 12px calc(env(safe-area-inset-bottom) + 18px);-webkit-overflow-scrolling:touch}
+#list{list-style:none;padding:0}
+.item{width:100%;display:flex;align-items:center;gap:14px;padding:12px 10px;border-radius:20px;text-align:start;transition:background .15s}
+.item:active,.item:hover{background:var(--soft)}
+.thumb{flex:none;width:56px;height:56px;border-radius:16px;background:var(--soft);display:grid;place-items:center}
+.thumb svg{width:52px;height:52px}
+.info{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;direction:ltr;text-align:start}
+.info b{font-size:15px;font-weight:500}
+.info span{font-size:14px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.istat{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:3px;direction:ltr;font-variant-numeric:tabular-nums}
+.istat b{font-size:17px;font-weight:500}
+.istat b small{font-size:11px;font-weight:400;color:var(--mut)}
+.istat span{font-size:12px;color:var(--mut)}
+.empty{padding:36px 24px 28px;text-align:center;color:var(--mut);font-size:14px;line-height:1.9}
+.row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 10px;border-bottom:1px solid var(--line)}
+.row:last-of-type{border-bottom:0}
+.row p{font-size:15px;font-weight:500}
+.row small{display:block;font-size:12px;color:var(--mut);margin-top:3px;line-height:1.6;font-weight:400}
+.seg{display:inline-flex;padding:4px;border-radius:14px;background:var(--soft);flex:none}
+.seg button{height:36px;padding:0 14px;border-radius:10px;font-size:13px;font-weight:500;min-width:48px}
+.seg button[aria-pressed="true"]{background:var(--fg);color:var(--bg)}
+.sw{flex:none;width:54px;height:32px;border-radius:16px;background:var(--soft);border:1px solid var(--line);position:relative;transition:background .2s}
+.sw::after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:24px;height:24px;border-radius:50%;background:var(--fg);transition:inset-inline-start .2s,background .2s}
+.sw[aria-checked="true"]{background:var(--fg)}
+.sw[aria-checked="true"]::after{inset-inline-start:25px;background:var(--bg)}
+.danger{margin:10px 10px 0;width:calc(100% - 20px)}
+.toast{position:fixed;z-index:1200;left:50%;translate:-50% 0;bottom:calc(env(safe-area-inset-bottom) + 28px);padding:12px 20px;border-radius:999px;background:var(--fg);color:var(--bg);font-size:14px;font-weight:500;opacity:0;visibility:hidden;transform:translateY(12px);transition:opacity .25s,transform .25s,visibility 0s .25s;max-width:90%;text-align:center;pointer-events:none}
+.toast.on{opacity:1;visibility:visible;transform:none;transition:opacity .25s,transform .25s}
+</style>
+<div class="scrim" id="scrim"></div>
+
+<aside class="drawer" id="history" role="dialog" aria-modal="true" aria-label="المسارات المحفوظة" inert>
+  <div class="dtop"><h2>مساراتي</h2><button class="ghost" data-close type="button" aria-label="إغلاق" data-i="x"></button></div>
+  <div class="totals" id="totals"></div>
+  <div class="scroll">
+    <ul id="list"></ul>
+    <p class="empty" id="empty">لسه مفيش مسارات محفوظة.<br>ابدأ مسار وأنهيه وهيظهر هنا بتاريخه واسم المنطقة.</p>
+  </div>
+</aside>
+
+<aside class="drawer" id="settings" role="dialog" aria-modal="true" aria-label="الإعدادات" inert>
+  <div class="dtop"><h2>الإعدادات</h2><button class="ghost" data-close type="button" aria-label="إغلاق" data-i="x"></button></div>
+  <div class="scroll">
+    <div class="row"><p>الوحدات</p><div class="seg" role="group" aria-label="الوحدات"><button type="button" data-pref="units" data-val="km">كم</button><button type="button" data-pref="units" data-val="mi">ميل</button></div></div>
+    <div class="row"><p>المظهر</p><div class="seg" role="group" aria-label="المظهر"><button type="button" data-pref="theme" data-val="auto">تلقائي</button><button type="button" data-pref="theme" data-val="light">فاتح</button><button type="button" data-pref="theme" data-val="dark">داكن</button></div></div>
+    <div class="row"><p>إبقاء الشاشة مفتوحة<small>أثناء تسجيل المسار</small></p><button class="sw" type="button" role="switch" data-toggle="wake" aria-label="إبقاء الشاشة مفتوحة"></button></div>
+    <div class="row"><p>تسمية الأماكن تلقائيًا<small>بتحتاج إنترنت، وبترسل نقطة بداية المسار فقط لخدمة OpenStreetMap</small></p><button class="sw" type="button" role="switch" data-toggle="geo" aria-label="تسمية الأماكن تلقائيًا"></button></div>
+    <button class="btn outline danger" id="clearBtn" type="button"><span data-i="trash"></span><em id="clearTxt" style="font-style:normal">مسح كل المسارات المحفوظة</em></button>
+  </div>
+</aside>
+<div class="toast" id="toast" role="status"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
 (function(){
 "use strict";
 const $ = id => document.getElementById(id);
-const KEY = "trk:v1";
+const root = document.documentElement;
+const PREF = "trk:prefs:v2", LIST = "trk:list:v2", CUR = "trk:cur:v2";
 const CAIRO = [30.0444, 31.2357];
-const ICON_PAUSE = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1.5"/><rect x="14" y="5" width="4" height="14" rx="1.5"/></svg>';
-const ICON_PLAY = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>';
+const rd = k => { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } };
+const wr = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pad = n => String(n).padStart(2, "0");
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+/* ---------- أيقونات ---------- */
+const svg = (inner, fill) => '<svg viewBox="0 0 24 24" fill="' + (fill ? "currentColor" : "none") + '" stroke="' + (fill ? "none" : "currentColor") + '" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + inner + "</svg>";
+const I = {
+  list: svg('<path d="M9 6h12M9 12h12M9 18h12"/><circle cx="4.5" cy="6" r="1.2"/><circle cx="4.5" cy="12" r="1.2"/><circle cx="4.5" cy="18" r="1.2"/>'),
+  sliders: svg('<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/>'),
+  down: svg('<path d="M6 9l6 6 6-6"/>'),
+  up: svg('<path d="M6 15l6-6 6 6"/>'),
+  x: svg('<path d="M6 6l12 12M18 6L6 18"/>'),
+  locate: svg('<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7.5"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3"/>'),
+  download: svg('<path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 20h14"/>'),
+  trash: svg('<path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13"/>'),
+  play: svg('<path d="M7 4.5v15l13-7.5z"/>', true),
+  stop: svg('<rect x="6" y="6" width="12" height="12" rx="2.5"/>', true),
+  pause: svg('<rect x="6" y="5" width="4" height="14" rx="1.5"/><rect x="14" y="5" width="4" height="14" rx="1.5"/>', true)
+};
+document.querySelectorAll("[data-i]").forEach(e => e.insertAdjacentHTML("afterbegin", I[e.dataset.i]));
+
+/* ---------- الإعدادات ---------- */
+const prefs = Object.assign({units:"km", theme:"auto", wake:true, geo:true, panel:true}, rd(PREF) || {});
+const U = () => prefs.units === "mi" ? {d:1609.344, s:2.236936, dn:"ميل", sn:"mph", pn:"/ميل"} : {d:1000, s:3.6, dn:"كم", sn:"كم/س", pn:"/كم"};
+const fDist = m => (m / U().d).toFixed(2);
+const fSpeed = mps => (mps * U().s).toFixed(1);
+const fTime = ms => { const s = Math.floor(ms/1000); return pad(Math.floor(s/3600)) + ":" + pad(Math.floor(s%3600/60)) + ":" + pad(s%60); };
+const fPace = (m, ms) => {
+  if (m < 50 || ms < 1000) return "--:--";
+  const t = Math.round(ms/1000 / (m / U().d));
+  return t > 5999 ? "--:--" : Math.floor(t/60) + ":" + pad(t%60);
+};
+const fDate = t => new Date(t).toLocaleDateString("en-GB", {weekday:"short", day:"numeric", month:"short", year:"numeric"}).replace(",", "");
+const fHM = t => new Date(t).toLocaleTimeString("en-GB", {hour:"2-digit", minute:"2-digit"});
 
 /* ---------- الخريطة ---------- */
-const map = L.map("map", {zoomControl:false, zoomSnap:0.5}).setView(CAIRO, 14);
+const map = L.map("map", {zoomControl:false, zoomSnap:0.5, maxZoom:17}).setView(CAIRO, 14);
 map.attributionControl.setPrefix(false);
-let tiles = null;
-const root = document.documentElement;
-const isDark = () => root.dataset.theme === "dark" || (root.dataset.theme !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
+let baseL = null, labelL = null;
+const isDark = () => root.dataset.ui === "dark";
 function setTiles(){
-  $("map").classList.toggle("dark", isDark());
-  if (tiles) return;
-  tiles = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-    maxZoom:19, attribution:"&copy; OpenStreetMap contributors"
-  }).addTo(map);
+  if (baseL) map.removeLayer(baseL);
+  if (labelL) map.removeLayer(labelL);
+  const d = isDark(), host = "https://{s}.basemaps.cartocdn.com/";
+  // الأسماء في طبقة منفصلة بدقة أقل عند التقريب الشديد، فلا تظهر أرقام العمارات.
+  baseL = L.tileLayer(host + (d ? "dark_nolabels" : "rastertiles/voyager_nolabels") + "/{z}/{x}/{y}{r}.png", {subdomains:"abcd", maxZoom:20, attribution:"&copy; OpenStreetMap &copy; CARTO"}).addTo(map);
+  labelL = L.tileLayer(host + (d ? "dark_only_labels" : "rastertiles/voyager_only_labels") + "/{z}/{x}/{y}{r}.png", {subdomains:"abcd", maxNativeZoom:16, maxZoom:20}).addTo(map);
 }
-setTiles();
-matchMedia("(prefers-color-scheme: dark)").addEventListener("change", setTiles);
-new MutationObserver(setTiles).observe(root, {attributes:true, attributeFilter:["data-theme"]});
+const casing = L.polyline([], {weight:11, lineCap:"round", lineJoin:"round", interactive:false}).addTo(map);
+const line = L.polyline([], {weight:5, lineCap:"round", lineJoin:"round", interactive:false}).addTo(map);
+function styleRoute(){
+  const d = isDark();
+  casing.setStyle({color:d ? "#000" : "#fff", opacity:.8});
+  line.setStyle({color:d ? "#fff" : "#000", opacity:1});
+}
+function uiTheme(){
+  if (prefs.theme === "light" || prefs.theme === "dark") return prefs.theme;
+  const h = root.dataset.theme;
+  if (h === "light" || h === "dark") return h;
+  return matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
+function applyTheme(){
+  root.dataset.ui = uiTheme();
+  const m = document.querySelector('meta[name="theme-color"]');
+  if (m) m.setAttribute("content", isDark() ? "#000000" : "#ffffff");
+  setTiles(); styleRoute();
+}
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { if (prefs.theme === "auto") applyTheme(); });
+new MutationObserver(() => { if (prefs.theme === "auto") applyTheme(); }).observe(root, {attributes:true, attributeFilter:["data-theme"]});
 
-const routeGroup = L.layerGroup().addTo(map);
-const glow = L.polyline([], {color:"#818cf8", weight:14, opacity:.20, lineCap:"round", lineJoin:"round", interactive:false}).addTo(map);
 const meIcon = L.divIcon({className:"", html:'<div class="me"><i></i></div>', iconSize:[22,22], iconAnchor:[11,11]});
-const pinIcon = k => L.divIcon({className:"", html:'<div class="pin '+k+'"></div>', iconSize:[16,16], iconAnchor:[8,8]});
-let me = null, meAcc = null, startPin = null, endPin = null;
+const pinIcon = k => L.divIcon({className:"", html:'<div class="pin ' + k + '"></div>', iconSize:[18,18], iconAnchor:[9,9]});
+let me = null, meAcc = null, pinA = null, pinB = null;
+function setPins(a, b){
+  if (pinA){ map.removeLayer(pinA); pinA = null; }
+  if (pinB){ map.removeLayer(pinB); pinB = null; }
+  if (a) pinA = L.marker(a, {icon:pinIcon("start"), interactive:false, keyboard:false}).addTo(map);
+  if (b) pinB = L.marker(b, {icon:pinIcon("end"), interactive:false, keyboard:false}).addTo(map);
+}
+function toSegs(a){
+  const s = [];
+  a.forEach((p, i) => { if (i === 0 || p[3]) s.push([]); s[s.length-1].push([p[0], p[1]]); });
+  return s;
+}
+let segs = [];
+function drawRoute(a){ segs = toSegs(a); casing.setLatLngs(segs); line.setLatLngs(segs); }
 
-/* ---------- الحالة ---------- */
-let mode = "idle";          // idle | recording | paused | finished
-let pts = [];               // [lat, lng, t, acc, break]
+/* ---------- حالة التتبع ---------- */
+let mode = "idle";      // idle | recording | paused
+let view = "live";      // live | detail
+let openId = null;
+let pts = [];           // [lat, lng, t, acc, break]
 let dist = 0, activeMs = 0, lastTick = 0, ticker = null;
 let lastFix = null, follow = true, firstFix = false, breakNext = false;
 let demo = false, demoT = 0, demoTimer = null, demoBase = 0, demoReal = 0;
 let wake = null, lastSave = 0;
+let tracks = rd(LIST) || [];
 const now = () => demo ? demoBase + (Date.now() - demoReal) * 8 : Date.now();
 
-/* ---------- حسابات ---------- */
 function hav(a, b){
   const R = 6371000, r = Math.PI / 180;
   const dLat = (b[0]-a[0])*r, dLng = (b[1]-a[1])*r;
   const x = Math.sin(dLat/2)**2 + Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin(dLng/2)**2;
   return 2 * R * Math.asin(Math.sqrt(x));
 }
-const pad = n => String(n).padStart(2, "0");
-function fmtTime(ms){
-  const s = Math.floor(ms/1000);
-  return pad(Math.floor(s/3600)) + ":" + pad(Math.floor(s%3600/60)) + ":" + pad(s%60);
-}
-function speedColor(kmh){
-  const k = Math.max(0, Math.min(1, kmh/25));
-  return "hsl(" + Math.round(175 + k*125) + " 85% " + (isDark() ? 60 : 50) + "%)";
+function curSpeed(){
+  const n = pts.length; if (n < 2) return 0;
+  const e = pts[n-1]; if (now() - e[2] > 15000) return 0;
+  let i = n - 1;
+  while (i > 0 && !pts[i][4] && e[2] - pts[i][2] < 8000) i--;
+  const dt = (e[2] - pts[i][2]) / 1000;
+  return dt < 3 ? 0 : hav(pts[i], e) / dt;
 }
 
-/* ---------- الرسم ---------- */
-function drawSeg(a, b){
-  const dt = (b[2]-a[2])/1000;
-  const kmh = dt > 0 ? hav(a, b)/dt*3.6 : 0;
-  L.polyline([[a[0],a[1]],[b[0],b[1]]], {color:speedColor(kmh), weight:6, opacity:1, lineCap:"round", lineJoin:"round", interactive:false}).addTo(routeGroup);
+/* ---------- التخطيط والعرض ---------- */
+function bottomH(){
+  const e = view === "detail" ? $("detail") : (prefs.panel ? $("panel") : $("mini"));
+  return e.offsetHeight + 10;
 }
-function rebuild(){
-  routeGroup.clearLayers();
-  glow.setLatLngs([]);
-  if (startPin){ map.removeLayer(startPin); startPin = null; }
-  if (endPin){ map.removeLayer(endPin); endPin = null; }
-  pts.forEach((p, i) => {
-    glow.addLatLng([p[0], p[1]]);
-    if (i && !p[4]) drawSeg(pts[i-1], p);
-  });
-  if (pts.length) startPin = L.marker([pts[0][0], pts[0][1]], {icon:pinIcon("start"), interactive:false, keyboard:false}).addTo(map);
+function layout(){
+  const live = view === "live";
+  $("panel").classList.toggle("off", !(live && prefs.panel));
+  $("mini").classList.toggle("off", !(live && !prefs.panel));
+  $("detail").classList.toggle("off", live);
+  root.style.setProperty("--bh", bottomH() + "px");
 }
-function sheetH(){ return $("sheet").offsetHeight + 10; }
 function centerOn(ll, zoom){
   const z = zoom || map.getZoom();
-  const p = map.project(ll, z).add([0, sheetH()/2 - 30]);
+  const p = map.project(ll, z).add([0, bottomH()/2 - 24]);
   map.setView(map.unproject(p, z), z, {animate:true});
 }
-function fitRoute(){
-  if (pts.length < 2){ if (pts[0]) centerOn([pts[0][0], pts[0][1]], 17); return; }
-  const b = L.latLngBounds(pts.map(p => [p[0], p[1]]));
-  map.fitBounds(b, {paddingTopLeft:[40, 90], paddingBottomRight:[40, sheetH()+30], maxZoom:18});
+function fitPts(a){
+  if (!a.length) return;
+  if (a.length < 2){ centerOn([a[0][0], a[0][1]], 17); return; }
+  map.fitBounds(L.latLngBounds(a.map(p => [p[0], p[1]])), {paddingTopLeft:[40, 90], paddingBottomRight:[40, bottomH() + 30], maxZoom:17});
 }
-
-/* ---------- الواجهة ---------- */
-function render(){
-  $("dist").textContent = (dist/1000).toFixed(2);
-  $("time").textContent = fmtTime(activeMs);
-  const kmh = activeMs > 5000 ? dist/(activeMs/1000)*3.6 : 0;
-  $("spd").textContent = kmh.toFixed(1);
-}
-const STATE_TXT = {idle:"جاهز", recording:"بيسجّل المسار", paused:"متوقف مؤقتًا", finished:"المسار اتحفظ"};
+const STATE_TXT = {idle:"جاهز", recording:"بيسجّل المسار", paused:"متوقف مؤقتًا", viewing:"مسار محفوظ"};
+function setChip(s){ $("state").dataset.s = s; $("stateTxt").textContent = STATE_TXT[s]; }
 function setMode(m){
   mode = m;
-  $("state").dataset.s = m;
-  $("stateTxt").textContent = STATE_TXT[m];
-  const main = $("mainBtn");
-  main.dataset.k = m === "idle" ? "start" : m === "finished" ? "new" : "stop";
-  $("mainTxt").textContent = m === "idle" ? "ابدأ المسار" : m === "finished" ? "مسار جديد" : "إنهاء المسار";
+  setChip(view === "detail" ? "viewing" : m);
+  $("mainBtn").innerHTML = m === "idle" ? I.play + "<span>ابدأ المسار</span>" : I.stop + "<span>إنهاء المسار</span>";
   const pb = $("pauseBtn");
-  pb.hidden = !(m === "recording" || m === "paused");
-  pb.innerHTML = m === "paused" ? ICON_PLAY : ICON_PAUSE;
+  pb.hidden = m === "idle";
+  pb.innerHTML = m === "paused" ? I.play : I.pause;
   pb.setAttribute("aria-label", m === "paused" ? "كمّل التسجيل" : "إيقاف مؤقت");
-  $("gpxBtn").hidden = pts.length < 2 || m === "recording";
-  $("legend").classList.toggle("show", pts.length > 1);
-  $("locBtn").classList.toggle("on", follow);
-  document.documentElement.style.setProperty("--sheet-h", sheetH() + "px");
+  layout();
+}
+function render(){
+  $("time").textContent = fTime(activeMs);
+  $("dist").textContent = fDist(dist);
+  $("spd").textContent = fSpeed(mode === "recording" ? curSpeed() : 0);
+  $("pace").textContent = fPace(dist, activeMs);
+  $("miniTxt").textContent = mode === "idle" ? "لوحة التحكم" : fTime(activeMs) + "  ·  " + fDist(dist) + " " + U().dn;
+}
+function applyUnits(){
+  const u = U();
+  document.querySelectorAll(".u-d").forEach(e => e.textContent = u.dn);
+  document.querySelectorAll(".u-s").forEach(e => e.textContent = u.sn);
+  document.querySelectorAll(".u-p").forEach(e => e.textContent = u.pn);
+}
+function toast(t){
+  const e = $("toast"); e.textContent = t; e.classList.add("on");
+  clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove("on"), 2600);
 }
 function banner(txt){
   if (!txt){ $("banner").classList.remove("show"); return; }
-  $("bannerTxt").textContent = txt;
-  $("banner").classList.add("show");
+  $("bannerTxt").textContent = txt; $("banner").classList.add("show");
 }
 
 /* ---------- استقبال المواقع ---------- */
@@ -222,35 +395,26 @@ function feed(p){
   const ll = [p.lat, p.lng];
   if (!me){
     me = L.marker(ll, {icon:meIcon, interactive:false, keyboard:false, zIndexOffset:1000}).addTo(map);
-    meAcc = L.circle(ll, {radius:p.acc, stroke:false, fillColor:"#818cf8", fillOpacity:.13, interactive:false}).addTo(map);
-  } else {
-    me.setLatLng(ll); meAcc.setLatLng(ll); meAcc.setRadius(p.acc);
-  }
-  const q = p.acc <= 15 ? "good" : p.acc <= 40 ? "mid" : "bad";
-  $("gps").dataset.q = q;
-  $("gpsTxt").innerHTML = (q === "good" ? "GPS قوي" : q === "mid" ? "GPS متوسط" : "GPS ضعيف") + " <b>±" + Math.round(p.acc) + "m</b>";
+    meAcc = L.circle(ll, {radius:p.acc, stroke:false, fillColor:"#808080", fillOpacity:.16, interactive:false}).addTo(map);
+  } else { me.setLatLng(ll); meAcc.setLatLng(ll); meAcc.setRadius(p.acc); }
+  const q = p.acc <= 15 ? 3 : p.acc <= 40 ? 2 : 1;
+  $("gpsBadge").dataset.q = q;
+  $("gpsTxt").innerHTML = (q === 3 ? "GPS قوي" : q === 2 ? "GPS متوسط" : "GPS ضعيف") + " <b>±" + Math.round(p.acc) + "m</b>";
   banner("");
-
-  if (!firstFix){ firstFix = true; centerOn(ll, 17); }
+  if (!firstFix && view === "live"){ firstFix = true; centerOn(ll, 17); }
 
   if (mode === "recording" && p.acc <= 50){
     const pt = [p.lat, p.lng, p.t, p.acc, breakNext ? 1 : 0];
     const last = pts[pts.length-1];
-    if (!last || breakNext){
-      pts.push(pt); breakNext = false;
-      glow.addLatLng(ll);
-      if (!last) startPin = L.marker(ll, {icon:pinIcon("start"), interactive:false, keyboard:false}).addTo(map);
-    } else {
-      const d = hav(last, pt), dt = (pt[2]-last[2])/1000;
-      if (d >= 3 && (dt <= 0 || d/dt < 70)){
-        pts.push(pt); dist += d;
-        glow.addLatLng(ll); drawSeg(last, pt);
-      }
+    let added = false;
+    if (!last || breakNext){ pts.push(pt); breakNext = false; added = true; if (!last) setPins(ll, null); }
+    else {
+      const d = hav(last, pt), dt = (pt[2] - last[2]) / 1000;
+      if (d >= 3 && (dt <= 0 || d/dt < 70)){ pts.push(pt); dist += d; added = true; }
     }
-    $("legend").classList.toggle("show", pts.length > 1);
-    render(); saveSoon();
+    if (added){ drawRoute(pts); render(); saveSoon(); }
   }
-  if (follow && (mode === "recording" || mode === "idle")) centerOn(ll);
+  if (view === "live" && follow && mode !== "paused") centerOn(ll);
 }
 function onPos(pos){
   if (demo) return;
@@ -258,7 +422,7 @@ function onPos(pos){
 }
 function onErr(err){
   if (demo) return;
-  $("gps").dataset.q = "bad";
+  $("gpsBadge").dataset.q = 0;
   $("gpsTxt").textContent = "مفيش إشارة";
   banner(err.code === 1
     ? "الموقع مرفوض أو مش متاح في الصفحة دي. اسمح بالوصول للموقع من إعدادات المتصفح، وافتح التطبيق من رابط https."
@@ -266,9 +430,8 @@ function onErr(err){
 }
 function watch(){
   if (!("geolocation" in navigator)){ onErr({code:1}); return; }
-  try {
-    navigator.geolocation.watchPosition(onPos, onErr, {enableHighAccuracy:true, maximumAge:1000, timeout:20000});
-  } catch (e) { onErr({code:1}); }
+  try { navigator.geolocation.watchPosition(onPos, onErr, {enableHighAccuracy:true, maximumAge:1000, timeout:20000}); }
+  catch (e) { onErr({code:1}); }
   setTimeout(() => { if (!lastFix && !demo) onErr({code:1}); }, 7000);
 }
 
@@ -281,117 +444,276 @@ function startTicker(){
   }, 500);
 }
 async function lockScreen(){
-  try { if ("wakeLock" in navigator && !wake) { wake = await navigator.wakeLock.request("screen"); wake.addEventListener("release", () => { wake = null; }); } } catch (e) {}
+  try { if (prefs.wake && "wakeLock" in navigator && !wake){ wake = await navigator.wakeLock.request("screen"); wake.addEventListener("release", () => { wake = null; }); } } catch (e) {}
 }
 function unlockScreen(){ try { if (wake) wake.release(); } catch (e) {} wake = null; }
 
 function start(){
   pts = []; dist = 0; activeMs = 0; breakNext = false;
-  rebuild();
-  lastTick = now();
+  drawRoute(pts); setPins(null, null);
+  lastTick = now(); follow = true;
+  $("locBtn").classList.add("on");
   setMode("recording");
-  follow = true; $("locBtn").classList.add("on");
   startTicker(); lockScreen(); render();
-  if (lastFix && !demo) feed(Object.assign({}, lastFix, {t:Date.now()}));
-  else if (lastFix) feed(lastFix);
+  if (lastFix) feed(Object.assign({}, lastFix, {t:now()}));
 }
-function pause(){
-  const n = now(); activeMs += n - lastTick;
-  setMode("paused"); save(); render();
-}
-function resume(){
-  lastTick = now(); breakNext = true; follow = true;
-  setMode("recording"); lockScreen();
+function pause(){ activeMs += now() - lastTick; setMode("paused"); save(); render(); }
+function resume(){ lastTick = now(); breakNext = true; follow = true; $("locBtn").classList.add("on"); setMode("recording"); lockScreen(); }
+
+function round5(n){ return Math.round(n * 1e5) / 1e5; }
+function simplify(a, tol){
+  if (a.length < 3) return a.slice();
+  const k = Math.cos(a[0][0] * Math.PI / 180), X = p => p[1] * 111320 * k, Y = p => p[0] * 110540;
+  const keep = new Uint8Array(a.length); keep[0] = keep[a.length-1] = 1;
+  const st = [[0, a.length-1]];
+  while (st.length){
+    const [s, e] = st.pop();
+    const x1 = X(a[s]), y1 = Y(a[s]), dx = X(a[e]) - x1, dy = Y(a[e]) - y1, l2 = dx*dx + dy*dy;
+    let md = 0, mi = -1;
+    for (let i = s + 1; i < e; i++){
+      const px = X(a[i]) - x1, py = Y(a[i]) - y1;
+      let d;
+      if (l2 === 0) d = Math.hypot(px, py);
+      else { const u = Math.max(0, Math.min(1, (px*dx + py*dy) / l2)); d = Math.hypot(px - u*dx, py - u*dy); }
+      if (d > md){ md = d; mi = i; }
+    }
+    if (md > tol && mi > 0){ keep[mi] = 1; st.push([s, mi], [mi, e]); }
+  }
+  a.forEach((p, i) => { if (p[3]){ keep[i] = 1; if (i) keep[i-1] = 1; } });
+  return a.filter((p, i) => keep[i]);
 }
 function finish(){
-  if (mode === "recording"){ const n = now(); activeMs += n - lastTick; }
+  if (mode === "recording") activeMs += now() - lastTick;
   clearInterval(ticker); stopDemo(); unlockScreen();
-  setMode("finished"); render();
-  if (pts.length){
-    const l = pts[pts.length-1];
-    endPin = L.marker([l[0], l[1]], {icon:pinIcon("end"), interactive:false, keyboard:false}).addTo(map);
+  const wasDemo = demo, ok = pts.length >= 2 && dist >= 30;
+  let t = null;
+  if (ok){
+    const sp = simplify(pts.map(p => [round5(p[0]), round5(p[1]), Math.round(p[2]), 0, p[4]]), 2.5);
+    t = {id:"t" + Date.now(), t0:pts[0][2], t1:pts[pts.length-1][2], dist:Math.round(dist), ms:Math.round(activeMs), place:null, demo:wasDemo, pts:sp};
+    tracks.unshift(t);
+    if (!wr(LIST, tracks)) toast("مساحة التخزين مليانة، امسح مسارات قديمة");
   }
-  follow = false; $("locBtn").classList.remove("on");
-  save(); fitRoute();
-}
-function reset(){
+  demo = false;
+  try { localStorage.removeItem(CUR); } catch (e) {}
   pts = []; dist = 0; activeMs = 0; breakNext = false;
-  rebuild(); setMode("idle"); render();
-  try { localStorage.removeItem(KEY); } catch (e) {}
+  drawRoute(pts); setPins(null, null);
+  setMode("idle"); render();
+  if (t){ renderList(); openTrack(t.id); geoLoop(); }
+  else { toast("المسار قصير أوي ومتحفظش"); if (lastFix) centerOn([lastFix.lat, lastFix.lng], 17); }
+}
+
+/* ---------- الحفظ المؤقت واسترجاع مسار غير مكتمل ---------- */
+function save(){ lastSave = Date.now(); if (pts.length && !demo) wr(CUR, {pts, dist, activeMs}); }
+function saveSoon(){ if (Date.now() - lastSave > 5000) save(); }
+addEventListener("pagehide", save);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && mode === "recording") lockScreen(); });
+function restoreCur(){
+  const s = rd(CUR);
+  if (!s || !s.pts || s.pts.length < 1) return;
+  pts = s.pts; dist = s.dist || 0; activeMs = s.activeMs || 0;
+  drawRoute(pts); setPins([pts[0][0], pts[0][1]], null);
+  follow = false; firstFix = true; $("locBtn").classList.remove("on");
+  setMode("paused"); render(); fitPts(pts);
+}
+
+/* ---------- المسارات المحفوظة ---------- */
+const tried = new Set();
+const placeLabel = t => t.place || (prefs.geo && !tried.has(t.id) ? "Locating…" : "Unnamed area");
+function thumb(a){
+  if (!a || a.length < 2) return "";
+  let la0 = 1e9, la1 = -1e9, lo0 = 1e9, lo1 = -1e9;
+  a.forEach(p => { la0 = Math.min(la0, p[0]); la1 = Math.max(la1, p[0]); lo0 = Math.min(lo0, p[1]); lo1 = Math.max(lo1, p[1]); });
+  const k = Math.cos((la0 + la1) / 2 * Math.PI / 180), w = Math.max((lo1 - lo0) * k, 1e-6), h = Math.max(la1 - la0, 1e-6), s = 38 / Math.max(w, h);
+  const ox = 26 - w*s/2, oy = 26 - h*s/2, step = Math.ceil(a.length / 150);
+  let d = "";
+  a.forEach((p, i) => {
+    if (i % step && i !== a.length-1 && !p[4]) return;
+    d += (i === 0 || p[4] ? "M" : "L") + (ox + (p[1]-lo0)*k*s).toFixed(1) + " " + (oy + (la1-p[0])*s).toFixed(1);
+  });
+  return '<svg viewBox="0 0 52 52" aria-hidden="true"><path d="' + d + '" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+}
+function renderList(){
+  const ul = $("list");
+  ul.innerHTML = tracks.map(t =>
+    '<li><button class="item" type="button" data-id="' + t.id + '"><span class="thumb">' + thumb(t.pts) + '</span>' +
+    '<span class="info"><b>' + fDate(t.t0) + (t.demo ? '<i class="tag">DEMO</i>' : "") + '</b><span>' + esc(placeLabel(t)) + '</span></span>' +
+    '<span class="istat"><b>' + fDist(t.dist) + ' <small>' + U().dn + '</small></b><span>' + fTime(t.ms) + '</span></span></button></li>'
+  ).join("");
+  $("empty").hidden = tracks.length > 0;
+  const tot = tracks.reduce((a, t) => a + t.dist, 0), ms = tracks.reduce((a, t) => a + t.ms, 0);
+  $("totals").innerHTML = tracks.length ? tracks.length + " مسار · <span>" + fDist(tot) + " " + U().dn + " · " + fTime(ms) + "</span>" : "";
+}
+$("list").addEventListener("click", e => {
+  const b = e.target.closest(".item"); if (b) openTrack(b.dataset.id);
+});
+function fillDetail(t){
+  $("dDate").innerHTML = fDate(t.t0) + (t.demo ? '<i class="tag">DEMO</i>' : "");
+  $("dSub").textContent = fHM(t.t0) + " – " + fHM(t.t1);
+  const inp = $("placeInput");
+  if (document.activeElement !== inp) inp.value = t.place || "";
+  inp.placeholder = prefs.geo && !tried.has(t.id) ? "Locating…" : "Add a place name";
+  $("dDist").textContent = fDist(t.dist);
+  $("dDur").textContent = fTime(t.ms);
+  $("dSpd").textContent = fSpeed(t.ms > 0 ? t.dist / (t.ms/1000) : 0);
+}
+function openTrack(id){
+  const t = tracks.find(x => x.id === id); if (!t) return;
+  if (mode !== "idle"){ toast("أنهي المسار الحالي الأول"); return; }
+  closeDrawers();
+  view = "detail"; openId = id;
+  drawRoute(t.pts);
+  const a = t.pts[0], b = t.pts[t.pts.length-1];
+  setPins([a[0], a[1]], [b[0], b[1]]);
+  fillDetail(t); setChip("viewing"); layout();
+  armDel(false);
+  requestAnimationFrame(() => fitPts(t.pts));
+}
+function closeDetail(){
+  view = "live"; openId = null;
+  drawRoute([]); setPins(null, null);
+  setChip(mode); layout();
   follow = true; $("locBtn").classList.add("on");
   if (lastFix) centerOn([lastFix.lat, lastFix.lng], 17);
 }
-
-$("mainBtn").addEventListener("click", () => {
-  if (mode === "idle") start();
-  else if (mode === "finished") reset();
-  else finish();
+$("dClose").addEventListener("click", closeDetail);
+$("placeInput").addEventListener("change", () => {
+  const t = tracks.find(x => x.id === openId); if (!t) return;
+  const v = $("placeInput").value.trim();
+  t.place = v || null;
+  if (!v){ tried.delete(t.id); geoLoop(); }
+  wr(LIST, tracks); renderList(); fillDetail(t);
 });
-$("pauseBtn").addEventListener("click", () => { mode === "recording" ? pause() : resume(); });
-$("locBtn").addEventListener("click", () => {
-  follow = true; $("locBtn").classList.add("on");
-  if (lastFix) centerOn([lastFix.lat, lastFix.lng], Math.max(map.getZoom(), 16));
+$("placeInput").addEventListener("keydown", e => { if (e.key === "Enter") e.target.blur(); });
+let delTimer = null;
+function armDel(on){
+  clearTimeout(delTimer);
+  $("dDelete").classList.toggle("arm", on);
+  $("dDelTxt").textContent = on ? "اضغط تاني للحذف" : "حذف";
+  if (on) delTimer = setTimeout(() => armDel(false), 3000);
+}
+$("dDelete").addEventListener("click", () => {
+  if (!$("dDelete").classList.contains("arm")){ armDel(true); return; }
+  tracks = tracks.filter(x => x.id !== openId);
+  wr(LIST, tracks); renderList(); armDel(false); closeDetail(); toast("اتحذف");
 });
-map.on("dragstart", () => { follow = false; $("locBtn").classList.remove("on"); });
-
-/* ---------- تصدير GPX ---------- */
-$("gpxBtn").addEventListener("click", () => {
-  const seg = [];
-  let cur = [];
-  pts.forEach(p => { if (p[4] && cur.length){ seg.push(cur); cur = []; } cur.push(p); });
-  if (cur.length) seg.push(cur);
-  const body = seg.map(s => "<trkseg>" + s.map(p => '<trkpt lat="' + p[0].toFixed(6) + '" lon="' + p[1].toFixed(6) + '"><time>' + new Date(p[2]).toISOString() + "</time></trkpt>").join("") + "</trkseg>").join("");
-  const gpx = '<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1" creator="تتبّع المسار" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>مسار ' + new Date(pts[0][2]).toLocaleDateString("ar-EG") + "</name>" + body + "</trk></gpx>";
+$("dExport").addEventListener("click", () => { const t = tracks.find(x => x.id === openId); if (t) exportTrack(t); });
+function exportTrack(t){
+  const parts = [];
+  t.pts.forEach((p, i) => { if (i === 0 || p[4]) parts.push([]); parts[parts.length-1].push(p); });
+  const name = "Track " + fDate(t.t0) + (t.place ? " " + t.place : "");
+  const xml = '<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1" creator="Track" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>' + esc(name) + "</name>" +
+    parts.map(s => "<trkseg>" + s.map(p => '<trkpt lat="' + p[0].toFixed(5) + '" lon="' + p[1].toFixed(5) + '"><time>' + new Date(p[2]).toISOString() + "</time></trkpt>").join("") + "</trkseg>").join("") + "</trk></gpx>";
+  const fn = "track-" + new Date(t.t0).toISOString().slice(0, 10) + (t.place ? "-" + t.place.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") : "") + ".gpx";
   try {
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([gpx], {type:"application/gpx+xml"}));
-    a.download = "track.gpx";
-    document.body.appendChild(a); a.click(); a.remove();
+    a.href = URL.createObjectURL(new Blob([xml], {type:"application/gpx+xml"}));
+    a.download = fn; document.body.appendChild(a); a.click(); a.remove();
+    toast("اتنزّل ملف GPX");
   } catch (e) {
-    try { navigator.clipboard.writeText(gpx); } catch (e2) {}
+    try { navigator.clipboard.writeText(xml); toast("اتنسخ محتوى GPX"); } catch (e2) { toast("التصدير مش متاح هنا"); }
   }
+}
+
+/* ---------- اسم المنطقة (إنجليزي) من OpenStreetMap ---------- */
+async function reverse(p){
+  const c = new AbortController(), to = setTimeout(() => c.abort(), 10000);
+  try {
+    const r = await fetch("https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=16&addressdetails=1&accept-language=en&lat=" + p[0] + "&lon=" + p[1], {signal:c.signal});
+    if (!r.ok) return null;
+    const a = (await r.json()).address;
+    if (!a) return null;
+    return a.suburb || a.neighbourhood || a.quarter || a.city_district || a.village || a.town || a.city || a.county || a.state || null;
+  } catch (e) { return null; }
+  finally { clearTimeout(to); }
+}
+let geoBusy = false;
+async function geoLoop(){
+  if (geoBusy || !prefs.geo || navigator.onLine === false) return;
+  geoBusy = true;
+  try {
+    for (;;){
+      const t = tracks.find(x => x.place == null && !tried.has(x.id));
+      if (!t) break;
+      tried.add(t.id);
+      const name = await reverse(t.pts[0]);
+      if (name){ t.place = name; wr(LIST, tracks); }
+      renderList();
+      if (openId === t.id) fillDetail(t);
+      await sleep(1200);
+    }
+  } finally { geoBusy = false; }
+}
+addEventListener("online", geoLoop);
+
+/* ---------- الأدراج والإعدادات ---------- */
+function drawer(id, open){
+  const d = $(id); d.classList.toggle("open", open); d.inert = !open;
+}
+function closeDrawers(){ drawer("history", false); drawer("settings", false); $("scrim").classList.remove("on"); }
+function openDrawer(id){ closeDrawers(); drawer(id, true); $("scrim").classList.add("on"); if (id === "history") renderList(); }
+$("histBtn").addEventListener("click", () => openDrawer("history"));
+$("setBtn").addEventListener("click", () => openDrawer("settings"));
+$("scrim").addEventListener("click", closeDrawers);
+document.querySelectorAll("[data-close]").forEach(b => b.addEventListener("click", closeDrawers));
+addEventListener("keydown", e => { if (e.key === "Escape") closeDrawers(); });
+
+function paintPrefs(){
+  document.querySelectorAll("[data-pref]").forEach(b => b.setAttribute("aria-pressed", String(prefs[b.dataset.pref] === b.dataset.val)));
+  document.querySelectorAll("[data-toggle]").forEach(b => b.setAttribute("aria-checked", String(!!prefs[b.dataset.toggle])));
+  applyUnits();
+}
+document.querySelectorAll("[data-pref]").forEach(b => b.addEventListener("click", () => {
+  prefs[b.dataset.pref] = b.dataset.val; wr(PREF, prefs); paintPrefs();
+  if (b.dataset.pref === "theme") applyTheme();
+  render(); renderList();
+  const t = tracks.find(x => x.id === openId); if (t) fillDetail(t);
+}));
+document.querySelectorAll("[data-toggle]").forEach(b => b.addEventListener("click", () => {
+  const k = b.dataset.toggle; prefs[k] = !prefs[k]; wr(PREF, prefs); paintPrefs();
+  if (k === "wake"){ prefs.wake ? (mode === "recording" && lockScreen()) : unlockScreen(); }
+  if (k === "geo"){ if (prefs.geo) geoLoop(); renderList(); }
+}));
+let clrTimer = null;
+$("clearBtn").addEventListener("click", () => {
+  const b = $("clearBtn");
+  if (!b.classList.contains("arm")){
+    b.classList.add("arm"); $("clearTxt").textContent = "اضغط تاني للتأكيد";
+    clrTimer = setTimeout(() => { b.classList.remove("arm"); $("clearTxt").textContent = "مسح كل المسارات المحفوظة"; }, 3000);
+    return;
+  }
+  clearTimeout(clrTimer); b.classList.remove("arm"); $("clearTxt").textContent = "مسح كل المسارات المحفوظة";
+  if (mode !== "idle"){ toast("أنهي المسار الحالي الأول"); return; }
+  tracks = []; wr(LIST, tracks); renderList();
+  if (view === "detail") closeDetail();
+  toast("اتمسحت كل المسارات");
 });
 
-/* ---------- الحفظ والاسترجاع ---------- */
-function save(){
-  lastSave = Date.now();
-  try { localStorage.setItem(KEY, JSON.stringify({mode, pts, dist, activeMs})); } catch (e) {}
-}
-function saveSoon(){ if (Date.now() - lastSave > 5000) save(); }
-addEventListener("pagehide", () => { if (pts.length && !demo) save(); });
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && mode === "recording") lockScreen(); });
-function restore(){
-  try {
-    const s = JSON.parse(localStorage.getItem(KEY) || "null");
-    if (!s || !s.pts || !s.pts.length) return;
-    pts = s.pts; dist = s.dist || 0; activeMs = s.activeMs || 0;
-    rebuild(); render();
-    if (s.mode === "finished"){
-      setMode("finished");
-      const l = pts[pts.length-1];
-      endPin = L.marker([l[0], l[1]], {icon:pinIcon("end"), interactive:false, keyboard:false}).addTo(map);
-      follow = false; $("locBtn").classList.remove("on"); firstFix = true; fitRoute();
-    } else {
-      setMode("paused"); firstFix = true; follow = false; $("locBtn").classList.remove("on"); fitRoute();
-    }
-  } catch (e) {}
-}
+/* ---------- الأزرار الرئيسية ---------- */
+$("mainBtn").addEventListener("click", () => { mode === "idle" ? start() : finish(); });
+$("pauseBtn").addEventListener("click", () => { mode === "recording" ? pause() : resume(); });
+$("hideBtn").addEventListener("click", () => { prefs.panel = false; wr(PREF, prefs); layout(); });
+$("mini").addEventListener("click", () => { prefs.panel = true; wr(PREF, prefs); layout(); });
+$("locBtn").addEventListener("click", () => {
+  follow = true; $("locBtn").classList.add("on");
+  if (view === "detail") closeDetail();
+  else if (lastFix) centerOn([lastFix.lat, lastFix.lng], Math.max(map.getZoom(), 16));
+});
+map.on("dragstart", () => { follow = false; $("locBtn").classList.remove("on"); });
 
 /* ---------- محاكاة (للتجربة بدون GPS) ---------- */
 function stopDemo(){ clearInterval(demoTimer); demoTimer = null; }
 function startDemo(){
+  if (mode !== "idle") return;
+  if (view === "detail") closeDetail();
   demo = true; firstFix = true;
   demoBase = Date.now(); demoReal = Date.now(); demoT = 0;
   const c = lastFix ? [lastFix.lat, lastFix.lng] : CAIRO;
   banner("");
-  if (mode !== "idle") reset();
   map.setView(c, 16);
   start();
   const step = () => {
     demoT += 0.02;
-    const lat = c[0] + 0.0026 * Math.sin(2*demoT) + 0.0004 * Math.sin(7*demoT);
-    const lng = c[1] + 0.0042 * Math.sin(demoT);
-    feed({lat, lng, acc:6 + Math.random()*6, t:now()});
+    feed({lat:c[0] + 0.0026*Math.sin(2*demoT) + 0.0004*Math.sin(7*demoT), lng:c[1] + 0.0042*Math.sin(demoT), acc:6 + Math.random()*6, t:now()});
   };
   step();
   demoTimer = setInterval(step, 300);
@@ -399,8 +721,9 @@ function startDemo(){
 $("demoBtn").addEventListener("click", startDemo);
 
 /* ---------- تشغيل ---------- */
-new ResizeObserver(() => root.style.setProperty("--sheet-h", sheetH() + "px")).observe($("sheet"));
-setMode("idle"); render(); restore(); watch();
+new ResizeObserver(() => root.style.setProperty("--bh", bottomH() + "px")).observe($("panel"));
+new ResizeObserver(() => root.style.setProperty("--bh", bottomH() + "px")).observe($("detail"));
+applyTheme(); paintPrefs(); setMode("idle"); render(); renderList(); restoreCur(); watch(); geoLoop();
 })();
 </script>
 </body>
